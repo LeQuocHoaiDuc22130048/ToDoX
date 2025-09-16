@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import { Card } from "./ui/card";
 import { cn } from "@/lib/utils";
 import { Button } from "./ui/button";
@@ -14,7 +14,26 @@ import api from "@/lib/axios";
 import { toast } from "sonner";
 
 const TaskCard = ({ task, index, handleTaskChanged }) => {
-  let isEditting = false;
+  const [isEditting, setIsEditting] = useState(false);
+  const [updateTaskTitle, setUpdateTaskTitle] = useState(task.title || "");
+  const handleKeyPress = (event) => {
+    if (event.key === "Enter") {
+      updateTask();
+    }
+  };
+  const updateTask = async () => {
+    try {
+      setIsEditting(false);
+      await api.put(`/tasks/${task._id}`, {
+        title: updateTaskTitle,
+      });
+      toast.success(`Đã cập nhật nhiệm vụ thành ${updateTaskTitle}`);
+      handleTaskChanged();
+    } catch (error) {
+      console.error("Lỗi xảy ra khi update nhiệm vụ:", error);
+      toast.error("Lỗi xảy ra khi update nhiệm vụ: " + error.message);
+    }
+  };
   const deleteTask = async (taskId) => {
     try {
       await api.delete(`/tasks/${taskId}`);
@@ -25,6 +44,31 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
       toast.error("Lỗi xảy ra khi xóa nhiệm vụ: " + error.message);
     }
   };
+
+  const toggleTaskCompleteButton = async () => {
+    try {
+      if (task.status === "active") {
+        await api.put(`/tasks/${task._id}`, {
+          status: "complete",
+          completedAt: new Date().toISOString(),
+        });
+
+        toast.success(`${task.title} đã hoàn thành`);
+      } else {
+        await api.put(`/tasks/${task._id}`, {
+          status: "active",
+          completedAt: null,
+        });
+        toast.success(`${task.title} đã chuyển về đang hoạt động`);
+      }
+
+      handleTaskChanged();
+    } catch (error) {
+      console.error("Lỗi xảy ra khi update nhiệm vụ:", error);
+      toast.error("Lỗi xảy ra khi update nhiệm vụ: " + error.message);
+    }
+  };
+
   return (
     <Card
       className={cn(
@@ -44,6 +88,7 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
               ? "text-success hover:text-success/80"
               : "text-muted-foreground hover:text-primary"
           )}
+          onClick={toggleTaskCompleteButton}
         >
           {task.status === "complete" ? (
             <CheckCircle2 className="size-5" />
@@ -59,6 +104,13 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
               placeholder="Cần phải làm gì?"
               className="flex-1 h-12 text-base border-border/50 focus:border-primary/50 focus:ring-primary/20"
               type={"text"}
+              value={updateTaskTitle}
+              onChange={(e) => setUpdateTaskTitle(e.target.value)}
+              onKeyPress={handleKeyPress}
+              onBlur={() => {
+                setIsEditting(false);
+                setUpdateTaskTitle(task.title || "");
+              }}
             />
           ) : (
             <p
@@ -77,14 +129,14 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
           <div className="flex items-center gap-2 mt-1">
             <Calendar className="size-3 text-muted-foreground" />
             <span className="text-xs text-muted-foreground">
-              {new Date(task.createdAt).toLocaleDateString()}
+              {new Date(task.createdAt).toLocaleString()}
             </span>
             {task.completedAt && (
               <>
                 <span className="text-xs text-muted-foreground"> - </span>
                 <Calendar className="size-3 text-muted-foreground" />
                 <span className="text-xs text-muted-foreground">
-                  {new Date(task.completedAt).toLocaleDateString()}
+                  {new Date(task.completedAt).toLocaleString()}
                 </span>
               </>
             )}
@@ -100,6 +152,10 @@ const TaskCard = ({ task, index, handleTaskChanged }) => {
             className={
               "flex-shrink-0 transition-colors size-8 text-muted-foreground hover:text-info"
             }
+            onClick={() => {
+              setIsEditting(true);
+              setUpdateTaskTitle(task.title || "");
+            }}
           >
             <SquarePen className="size-4 " />
           </Button>
